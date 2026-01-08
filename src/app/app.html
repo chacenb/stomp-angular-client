@@ -185,7 +185,7 @@
 </style>
 
 <div class="flex flex-col  p-8 items-stretch">
-  <div class="border-b text-center">
+  <div class="border-b pb-1 text-center">
     <h1>Web socket connect / live Feed</h1>
   </div>
   <br/>
@@ -214,11 +214,11 @@
           </div>
 
           <hr/>
-          @if (latestMessage$ | async) {
-            <div>
-              Socket latest message = {{ (latestMessage$ | async)?.content }}
-            </div>
-          }
+<!--                    @if (latestMessage$ | async) {-->
+          <div>
+            Socket latest message = {{ (latestMessage$ | async)?.content || disconnectedMessage.content }}
+          </div>
+<!--                    }-->
         </div>
       </div>
     </div>

@@ -18,25 +18,60 @@ export class WebSocketService {
   private stompClient: Client;
   private messageSubject = new Subject<WebSocketMessage>();
 
+  connectedMessage: WebSocketMessage      = {content: "Connected to WebSocket"}
+  messageParsingError: WebSocketMessage   = {content: "Error parsing received message"}
+  disconnectedMessage: WebSocketMessage   = {content: "Disconnected from WebSocket"}
+  errorMessage: WebSocketMessage          = {content: "Error when connecting to WebSocket"}
+  closeMessage: WebSocketMessage          = {content: "WebSocket connection closed"}
+  transportErrorMessage: WebSocketMessage = {content: "WebSocket transport Error "}
+
   constructor() {
+
     this.stompClient = new Client({
-      brokerURL: "ws://" + webSocketUrl, // brokerURL: 'ws://localhost:8081/socket', // direct WebSocket
-      // If you want SockJS fallback:
-      webSocketFactory: () => new SockJS("http://" + webSocketUrl), // webSocketFactory: () => new SockJS('http://localhost:8081/socket'),
+      brokerURL       : "ws://" + webSocketUrl,
+      webSocketFactory: () => new SockJS("http://" + webSocketUrl),
       reconnectDelay  : 5000, // auto-reconnect
-      debug           : (str) => console.log("[WS SRV] Debug " + str),
+      debug           : (str) => console.log("[WS SRV] Debug ::", str),
 
     });
 
+    // Connection established
     this.stompClient.onConnect = () => {
       console.log('[WS SRV] Connected to STOMP');
-      this.subscribeToMessages();
+      this.subscribeToMessageStream();
     };
 
-    this.stompClient.activate();
+    // Clean disconnect
+    this.stompClient.onDisconnect = (frame) => {
+      console.warn('[WS SRV] Disconnected:', frame);
+      this.messageSubject.next(this.disconnectedMessage);
+    };
+
+    // Broker error
+    this.stompClient.onStompError = (frame) => {
+      console.error('[WS SRV] Broker error:', frame.headers['message'], frame.body);
+      this.messageSubject.next(this.errorMessage);
+    };
+
+    // WebSocket closed (network/server issue)
+    this.stompClient.onWebSocketClose = (evt) => {
+      console.warn('[WS SRV] WebSocket closed:', evt);
+      this.messageSubject.next(this.closeMessage);
+    };
+
+    // WebSocket transport error
+    this.stompClient.onWebSocketError = (evt) => {
+      console.error('[WS SRV] WebSocket error:', evt);
+      this.messageSubject.next(this.transportErrorMessage);
+    };
   }
 
-  private subscribeToMessages(): StompSubscription {
+  activateDeactivateSocketClient(activate: boolean = true) {
+    activate ? this.stompClient.activate() : this.stompClient.deactivate();
+  }
+
+  private subscribeToMessageStream(): StompSubscription {
+    this.messageSubject.next(this.connectedMessage);
     return this.stompClient.subscribe(SOCKET_RECEIVE_PREFIX + SOCKET_RECEIVE_MESSAGE_CHANNEL,
       (message: IMessage) => {
         try {
@@ -44,6 +79,7 @@ export class WebSocketService {
           this.messageSubject.next(parsedReceivedMessage);
         } catch (e) {
           console.error("Failed to parse message", e, message.body);
+          this.messageSubject.next(this.messageParsingError);
         }
       });
   }

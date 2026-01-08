@@ -1,10 +1,10 @@
-import {Component, OnInit, signal} from '@angular/core';
+import {Component, OnInit} from '@angular/core';
 import {RouterOutlet} from '@angular/router';
 import {WebSocketService} from "./shared/services/webSocketService/web-socket-service";
 import {FormsModule} from "@angular/forms";
 import {MatButtonModule} from '@angular/material/button';
-import {Observable} from "rxjs";
-import {AsyncPipe, JsonPipe} from "@angular/common";
+import {Observable, of} from "rxjs";
+import {AsyncPipe} from "@angular/common";
 import {MatInputModule} from '@angular/material/input';
 import {WebSocketMessage} from "./shared/models/models";
 
@@ -18,14 +18,13 @@ import {WebSocketMessage} from "./shared/models/models";
 })
 export class App implements OnInit {
 
-  protected readonly title = signal('stompangularclient');
-  message                  = '';
-  messages: string[]       = [];
+  connectedMessage: WebSocketMessage            = {content: "Connected to WebSocket"}
+  disconnectedMessage: WebSocketMessage         = {content: "Disconnected from WebSocket"}
+  latestMessage$?: Observable<WebSocketMessage> = of(this.disconnectedMessage);
+  message                                       = '';
 
   constructor(private wsService: WebSocketService) {
   }
-
-  latestMessage$?: Observable<WebSocketMessage>;
 
   ngOnInit() {
     // directly bind observable to template variable at component startup
@@ -37,7 +36,8 @@ export class App implements OnInit {
   }
 
   connectToStompWebSocket(connect: boolean = true) {
-    console.log(connect ? "Connecting to":"disconnecting from", "STOMP WebSocket...");
+    console.log(connect ? "Connecting to" : "disconnecting from", "STOMP WebSocket...");
+    this.wsService.activateDeactivateSocketClient(connect);
   }
 
 }
