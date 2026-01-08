@@ -1,0 +1,137 @@
+i have this websocket configurqtion in my java springboot backend using stomp protocol
+
+package com.chace.microservice.config;
+
+import org.springframework.context.annotation.Configuration;
+import org.springframework.messaging.simp.config.MessageBrokerRegistry;
+import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
+import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
+import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+
+import static com.chace.microservice.utilities.FATUtils.*;
+
+@Configuration
+@EnableWebSocketMessageBroker
+public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
+
+    @Override
+    public void registerStompEndpoints(StompEndpointRegistry registry) {
+        /* Clients connect here: ws://localhost:8081/socket */
+        registry.addEndpoint(SOCKET_ENDPOINT).setAllowedOrigins("*").withSockJS();
+    }
+
+    @Override
+    public void configureMessageBroker(MessageBrokerRegistry registry) {
+        // Prefix used for messages that go from client → server.
+        registry.setApplicationDestinationPrefixes(SOCKET_INPUT_PREFIX);
+
+        // Prefix used for messages that go from server → client.
+        registry.enableSimpleBroker(SOCKET_OUTPUT_PREFIX);
+    }
+}
+
+
+
+
+----------------------------------
+controller Interface
+---------------------------
+package com.chace.microservice.controllers.ifaces;
+
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.ToString;
+import org.springframework.messaging.handler.annotation.MessageMapping;
+import org.springframework.messaging.handler.annotation.SendTo;
+import org.springframework.stereotype.Controller;
+
+import static com.chace.microservice.utilities.FATUtils.*;
+
+@Controller
+public interface ISocketController {
+
+    @MessageMapping(SOCKET_INPUT_CHAT_CHANNEL)   // client sends to /app/chat
+    @SendTo(SOCKET_OUTPUT_PREFIX + SOCKET_OUTPUT_MESSAGE_TOPIC) // server broadcasts to this topic
+    public OutputMessage processMessage(InputMessage input);
+
+
+    @Getter @Setter @ToString @AllArgsConstructor
+    class InputMessage {
+        private String user;
+        private String message;
+    }
+
+    @Getter @Setter @ToString @AllArgsConstructor
+    class OutputMessage {
+        private String content;
+    }
+}
+
+----------------------------------
+controller Interface implementation
+---------------------------
+
+package com.chace.microservice.controllers;
+
+import com.chace.microservice.controllers.ifaces.ISocketController;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.RestController;
+
+@Slf4j @RestController @RequiredArgsConstructor @CrossOrigin("*")
+public class SocketController implements ISocketController {
+
+    @Override
+    public OutputMessage processMessage(InputMessage input) {
+        log.info("Client {} sent message : {}", input.getUser(), input.getMessage());
+
+        // Returns a value from a controller method annotated with "@MessageMapping" and "@SendTo"
+        // used in response to a client sending a message to a websocket endpoint
+        // Spring automatically takes the return value and sends it to the destination specified in "@SendTo"
+        return new OutputMessage("User " + input.getUser() + " says: " + input.getMessage());
+    }
+}
+
+----------------------------------
+scheduled method to send messages 
+---------------------------
+
+
+@Scheduled(fixedRate = 1000)
+    public void getPeriodicCentreTechniqueInfos() {
+        String message = "Msg::" + System.currentTimeMillis();
+
+        // Programmatically send a message to a broker destination using the SimpMessagingTemplate
+        // used when we are Outside of a "@MessageMapping" method (e.g. in a scheduled task, service, or event listener)
+        // when we want to push a message to clients without waiting for them to send anything first.
+        messagingTemplate.convertAndSend(SOCKET_OUTPUT_PREFIX + SOCKET_OUTPUT_MESSAGE_TOPIC, message);
+
+        log.info("____ Broadcasted message : " + message);
+    }
+
+
+----------------------------------
+variables 
+---------------------------
+Having these variables 
+
+public static final String SOCKET_ENDPOINT = "/socket";
+
+public static final String SOCKET_INPUT_PREFIX = "/ws-input";
+public static final String SOCKET_OUTPUT_PREFIX = "/ws-output";
+
+public static final String SOCKET_INPUT_CHAT_CHANNEL = "/chat";
+public static final String SOCKET_OUTPUT_MESSAGE_TOPIC = "/messages";
+
+
+
+I need to create an angular client for this 
+I use angular 21
+Explain me how to perform such thing in angular
+what are the key points to consider
+suggest me a method to connect to this socket endpoint, 
+how to send a message, 
+and how to register and listen to the broadcasts 
+and also what tools do angular provide to perform this task the best way 
